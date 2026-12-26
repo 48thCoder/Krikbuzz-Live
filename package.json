@@ -12,7 +12,9 @@
     "build": "npm --prefix client ci && npm --prefix client run build",
     "test": "node --test test/*.test.js",
     "check:live": "node scripts/Krikbuzz_Check.mjs",
-    "admin": "node scripts/admin.js"
+    "admin": "node scripts/admin.js",
+    "model": "node scripts/model.js",
+    "prestart": "node scripts/model.js"
   },
   "dependencies": {
     "@electric-sql/pglite": "^0.6.4",
@@ -20,6 +22,7 @@
     "dotenv": "^17.4.2",
     "express": "^5.3.0",
     "jsonwebtoken": "^9.0.3",
+    "node-llama-cpp": "^3.22.5",
     "pg": "^8.23.1",
     "ws": "^8.23.4",
     "zod": "^4.6.7"

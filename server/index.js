@@ -1,12 +1,31 @@
 import 'dotenv/config'
-import express from 'express'
-import { createServer } from 'node:http'
-import { WebSocketServer } from 'ws'
+import {randomBytes} from 'node:crypto'
+import {database} from './db.js'
+import {createModel} from './model.js'
+import {matchServer} from './app.js'
 
-const app = express()
-const server = createServer(app)
-const hub = new WebSocketServer({ server, path: '/ws' })
-app.use(express.json({ limit: '16kb' }))
-app.get('/api/health', (_req, res) => res.json({ status: 'ok' }))
-app.use(express.static('client/dist'))
-server.listen(Number(process.env.PORT || 3000), '0.0.0.0')
+if(process.env.RENDER&&(!process.env.DATABASE_URL||!process.env.JWT_SECRET)){
+  throw Error('Configure DATABASE_URL and JWT_SECRET on Render.')
+}
+const secret=process.env.JWT_SECRET||randomBytes(32).toString('hex')
+if(secret.length<32)throw Error('JWT_SECRET must contain at least 32 characters.')
+const [db,ai]=await Promise.all([database(),createModel()])
+const app=await matchServer({db,secret,ai})
+const port=Number(process.env.PORT||3000)
+app.http.listen(port,'0.0.0.0',()=>console.log('Krikbuzz listening on',port,'with',ai.name))
+const metrics=setInterval(async()=>{
+  try {
+    const {rows}=await db.query(`SELECT max(seq) AS seq,
+      (SELECT count(*) FROM balls WHERE match_id='demo' AND line IS NULL) AS pending,
+      (SELECT created_ms FROM balls WHERE match_id='demo' ORDER BY seq DESC LIMIT 1) AS latest
+      FROM balls WHERE match_id='demo'`)
+    console.log({seq:rows[0].seq,ageMs:Date.now()-Number(rows[0].latest),
+      pending:Number(rows[0].pending),viewers:app.room.viewers()})
+  }catch(e){console.error('Metrics failed',e.code)}
+},60000)
+async function stop() {
+  clearInterval(metrics)
+  await app.close()
+}
+process.once('SIGINT',stop)
+process.once('SIGTERM',stop)
