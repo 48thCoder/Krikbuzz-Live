@@ -1,0 +1,26 @@
+services:
+  - type: web
+    name: krikbuzz-live
+    runtime: node
+    region: singapore
+    plan: free
+    branch: main
+    buildCommand: npm ci --ignore-scripts && npm run model && npm run build
+    startCommand: npm start
+    healthCheckPath: /api/health
+    autoDeployTrigger: commit
+    envVars:
+      - key: NODE_VERSION
+        value: "24.14.0"
+      - key: JWT_SECRET
+        generateValue: true
+      - key: DATABASE_URL
+        fromDatabase:
+          name: krikbuzz-live-db
+          property: connectionString
+databases:
+  - name: krikbuzz-live-db
+    region: singapore
+    plan: free
+    databaseName: krikbuzz
+    ipAllowList: []
