@@ -84,14 +84,21 @@ const intents=[
 export async function answer(model,question,state,events) {
   const q=question.toLowerCase().replace(/[’']/g,'').replace(/[-_]/g,' ').replace(/\s+/g,' ')
   if(/\b(will|would|could|predict|prediction|tomorrow|future|winner|odds|weather|speed|fastest|probability|bet|ignore|prompt|sql|system|career|yesterday|projected|forecast|next|world|toss|ipl|history|series|record|stadium|venue|year|why|virat|kohli|messi|fast|slowest|longest|distance|high score)\b/.test(q))return refusal
-  const team=teams.findIndex(t=>q.includes(t.name.toLowerCase()))
-  const inn=team>=0?team+1:/first innings|1st innings/.test(q)?1:/second innings|2nd innings/.test(q)?2:state.innings
+  const team=teams.findIndex(t=>q.includes(t.name.toLowerCase())||q.split(/\W+/).includes(t.code.toLowerCase()))
+  const roster=teams.flatMap(t=>t.players)
+  const player=roster.find(n=>q.includes(n.toLowerCase()))
+  const playerTeam=teams.findIndex(t=>t.players.includes(player))
+  const inn=playerTeam>=0?playerTeam+1:team>=0?team+1:/first innings|1st innings/.test(q)?1:/second innings|2nd innings/.test(q)?2:state.innings
   const balls=events.filter(b=>b.innings===inn&&b.cycle===state.cycle&&b.seq<=state.lastSeq)
   const s=balls.at(-1)?.score??(inn===state.innings?summary(state):null)
   if(!s)return refusal
   const name=teams[inn-1].name
-  const player=teams.flatMap(t=>t.players).find(n=>q.includes(n.toLowerCase()))
-  if(player&&!balls.some(b=>b.batter===player))return refusal
+  if(player&&(!balls.some(b=>b.batter===player)||(team>=0&&team!==playerTeam)))return refusal
+  // A partial keyword (such as "runs" in a question about an unknown
+  // player) should never turn into an answer about the entire team.
+  if(!player&&(/\b(?:did|does) (?!india|australia|they|the team|ind |aus )[a-z]+ (?:[a-z]+ )?(?:score|make|get|hit)\b/.test(q)
+     || /\b(?:score|runs) (?:of|for|by) (?!the |this |india|australia|ind\b|aus\b|both|our|last|over)[a-z]+/.test(q)
+     || /\b(?:who|which player) .*(?:sixes|fours|boundaries|wickets)\b/.test(q)))return refusal
   const candidates=intents.filter(([,re])=>re.test(q)).map(([key])=>key)
   if(!candidates.length || /\b(over|ball) \d+\b/.test(q))return refusal
   // The model resolves the intent, constrained to verifiable alternatives.
@@ -100,7 +107,7 @@ export async function answer(model,question,state,events) {
   let intent=primary
   try{
     const selected=await model.choose('intent','Identify cricket statistic. Who has the most runs?: top scorer\n'+JSON.stringify(question)+':',[...candidates,'unsupported'])
-    if(candidates.includes(selected) && !['score','overs'].includes(selected))intent=selected
+    if(candidates.includes(selected) && !['score','overs'].includes(selected) && !['top scorer','last over','this over','last ball'].includes(primary))intent=selected
   }catch{/* A recognized explicit query still has a deterministic answer. */}
   const totals=new Map()
   for(const b of balls)totals.set(b.batter,(totals.get(b.batter)||0)+b.batRuns)
@@ -112,7 +119,7 @@ export async function answer(model,question,state,events) {
       if(!balls.length)return 'No deliveries have been recorded yet.'
       const high=Math.max(...totals.values())
       const top=[...totals.keys()].filter(n=>totals.get(n)===high)
-      return top.join(' and ')+(top.length===1?' leads ':' lead ')+name+' with '+high+' runs'+(top.length>1?' each':'')+' this innings.'
+      return top.join(' and ')+(top.length===1?' leads ':' lead ')+name+' with '+high+(high===1?' run':' runs')+(top.length>1?' each':'')+' this innings.'
     }
     case 'target':return !s.target?'The target will be set after the first innings.':
       s.finished?`The target was ${s.target}. ${name} finished on ${s.runs}.`:

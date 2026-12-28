@@ -83,7 +83,11 @@ export function useMatch() {
             score:m.score,nextPrediction:m.nextPrediction,recentBalls})
         }
         if(m.type==='ready'){
-          if(current.lastSeq!==m.seq){socket.close();return}
+          if(current.lastSeq!==m.seq || !!m.temporary!==!!current.temporary){
+            current=null
+            socket.close()
+            return
+          }
           delay=700;setStatus('Live');setError('')
           extras(socket)
           const unfinished=current.recentBalls.find(b=>!b.commentary)
@@ -103,6 +107,7 @@ export function useMatch() {
         if(closed||socket!==ws)return
         clearTimeout(watchdog)
         if(e.code===1008)current=null
+        if(!current){setMessages([]);setLeaders(null)}
         later()
       }
     }
@@ -125,7 +130,7 @@ export function useMatch() {
     const offline=()=>{clearTimeout(timer);clearTimeout(watchdog);ws?.close();setStatus('Offline')}
     window.addEventListener('online',online)
     window.addEventListener('offline',offline)
-    if(!navigator.onLine)cached().then(last=>{if(!closed&&last)update(last);if(!closed)later()})
+    if(!navigator.onLine)cached().catch(()=>null).then(last=>{if(!closed&&last)update(last);if(!closed)later()})
     else void init()
     return ()=>{
       closed=true;clearTimeout(timer);clearTimeout(watchdog);ws?.close()

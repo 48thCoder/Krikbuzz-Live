@@ -1,6 +1,6 @@
 // Cache only the public shell. A new index and all its hashed assets install together.
 const PREFIX='krikbuzz-shell-'
-const CACHE=PREFIX+'v1'
+const CACHE=PREFIX+'v2'
 self.addEventListener('install',event=>event.waitUntil((async()=>{
   const cache=await caches.open(CACHE)
   const response=await fetch('/',{cache:'reload'})

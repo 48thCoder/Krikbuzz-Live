@@ -41,7 +41,7 @@ export async function matchServer({db,secret,ai,clock=Date.now,active=true}) {
     const recentBalls=await history(db,0,s.lastSeq,s.cycle)
     res.json({matches:[{id:'demo',teams,oversLimit,cycle:s.cycle,innings:s.innings,
       lastSeq:s.lastSeq,score:summary(s),recentBalls,nextPrediction:predictionTarget(s),
-      ai:ai.name,viewers:room.viewers()}]})
+      ai:ai.name,temporary:!!db.temporary,viewers:room.viewers()}]})
   })
   app.use(root,(req,_res,next)=>req.params.id==='demo'?next():next(problem(404,'Match not found.')))
   app.get(root+'/balls',async(req,res)=>{

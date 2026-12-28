@@ -1,5 +1,5 @@
 import React,{useState,useEffect,useRef} from 'react'
-import {Target, CircleHelp, LockKeyhole, Check, Trophy, MessageCircle, Send, Mic, Sparkles, ArrowRight, ChartNoAxesColumn, ShieldCheck, Medal, ArrowUpRight, UserRound} from 'lucide-react'
+import {Target, CircleHelp, LockKeyhole, Check, Trophy, MessageCircle, Send, Mic, Sparkles, ArrowRight, ShieldCheck, Medal, ArrowUpRight} from 'lucide-react'
 import {matchPath} from './useMatch.js'
 
 const key=p=>[p.cycle,p.innings,p.over].join('-')
@@ -54,7 +54,7 @@ export function Prediction({match,session,request,login,help,live}){
     {session&&previous&&<div className="past">Over {previous.over} · {display(previous.bucket)} runs <b>{previous.void?'Voided':previous.points==null?'In play':'+'+previous.points+' pts'}</b></div>}
   </section>
 }
-export function Rankings({session,leaders,picks,login}){
+export function Rankings({session,leaders,login}){
   return <section className="panel detail ranks">
     <div className="panelHead"><h2><Trophy size={21} className="gold"/>Leaderboard</h2><span className="eyebrow">All matches</span></div>
     {!leaders?<p className="footnote">Loading standings…</p>:!leaders.length?
@@ -78,7 +78,7 @@ export function FanRoom({messages,session,request,login,live,match,room,setRoom}
   useEffect(()=>{
     if(follow.current&&panel.current)panel.current.scrollTop=panel.current.scrollHeight
   },[messages,answers,room,loading])
-  useEffect(()=>{setAnswers([]);setQuestion('');setText('')},[session?.user?.id])
+  useEffect(()=>{if(!session){setAnswers([]);setQuestion('');setText('')}},[session?.user?.id])
   useEffect(()=>()=>mic.current?.abort(),[])
   const value=chat?text:question
   const edit=chat?setText:setQuestion

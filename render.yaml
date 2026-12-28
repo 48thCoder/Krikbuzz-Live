@@ -5,13 +5,19 @@ services:
     region: singapore
     plan: free
     branch: main
-    buildCommand: npm ci --ignore-scripts && npm run model && npm run build
+    buildCommand: >-
+      npm ci --ignore-scripts --omit=optional &&
+      npm install --no-save --ignore-scripts --omit=optional @node-llama-cpp/linux-x64@3.22.5 &&
+      npm run model && npm run build
     startCommand: npm start
     healthCheckPath: /api/health
     autoDeployTrigger: commit
     envVars:
       - key: NODE_VERSION
         value: "24.14.0"
+      # Set to the managed database expiry for this deployment. Omit on a permanent database.
+      - key: DEMO_FALLBACK_AFTER
+        value: "2027-01-25T17:46:31.339Z"
       - key: JWT_SECRET
         generateValue: true
       - key: DATABASE_URL

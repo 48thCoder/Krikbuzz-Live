@@ -1,6 +1,6 @@
 import React,{useState,useRef,useEffect} from 'react'
 import {createRoot} from 'react-dom/client'
-import {Radio, Trophy, TableProperties, UserRound, CircleHelp, X, ChevronDown, ArrowRight, LogOut, RefreshCw, WifiOff, Sparkles, MessageCircle, Check, Info, LockKeyhole} from 'lucide-react'
+import {Radio, Trophy, TableProperties, UserRound, CircleHelp, X, ChevronDown, ArrowRight, LogOut, RefreshCw, WifiOff, Sparkles, MessageCircle, Check, Info} from 'lucide-react'
 import {api,matchPath,useMatch} from './useMatch.js'
 import {Scoreboard,Scorecard,Feed,Sticky} from './Match.jsx'
 import {FanRoom,Rankings,Prediction} from './Fans.jsx'
@@ -115,13 +115,14 @@ function App(){
         {!error&&status!=='Offline'?<><Radio size={32}/>Connecting to the match…</>:<><WifiOff size={30}/>{error||'Connect once to save the live scorecard.'}<button className="secondary" onClick={reconnect}>Retry</button></>}
       </div>:<>
         {(!live||error)&&<div className="banner"><WifiOff size={17}/><span>{error||status+' · Last update '+new Date(match.recentBalls.at(-1)?.createdAtMs||Date.now()).toLocaleTimeString()}</span><button onClick={reconnect}><RefreshCw size={14}/>Retry</button></div>}
+        {match.temporary&&<div className="banner" role="status"><Info size={17}/><span>Temporary demo. The main database is unavailable. Use the shared fan login. Scores and accounts here may reset when the service restarts.</span></div>}
         <Scoreboard {...{match,status}}/><Sticky {...{match,status}}/>
         <div className="columns">
           <div className="mainColumn">
-            {page==='match'?<Feed match={match}/>:page==='scorecard'?<Scorecard match={match}/>:<Rankings {...{leaders,session,login}}/>}
+            {page==='match'?<Feed match={match}/>:page==='scorecard'?<Scorecard key={match.cycle} match={match}/>:<Rankings {...{leaders,session,login}}/>}
           </div>
           <Prediction {...props} help={()=>open('help')}/>
-          <div className="quick"><button onClick={toFeed}><Radio size={16}/>{tabs.find(t=>t[0]===page)[1]}</button>
+          <div className="quick"><button onClick={toFeed}><Radio size={16}/>{page==='match'?'Ball feed':tabs.find(t=>t[0]===page)[1]}</button>
             {[['chat','Fan chat',MessageCircle],['ask','Ask AI',Sparkles]].map(([value,label,Icon])=><button key={value} onClick={()=>{setRoom(value);document.getElementById('fan-room').scrollIntoView({behavior:'smooth',block:'center'})}}><Icon size={16}/>{label}</button>)}
           </div>
           <FanRoom {...props} {...{messages,room,setRoom}}/>

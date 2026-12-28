@@ -47,7 +47,7 @@ export function hub(server,db) {
     // No await between draining the tail and switching to direct publishing.
     for(const entry of peer.queue)send(peer,entry)
     peer.queue=null
-    if(ws.readyState===WebSocket.OPEN)ws.send(JSON.stringify({type:'ready',seq:peer.last,viewers:room.size}))
+    if(ws.readyState===WebSocket.OPEN)ws.send(JSON.stringify({type:'ready',seq:peer.last,viewers:room.size,temporary:!!db.temporary}))
   }
   sockets.on('connection',(ws,req)=>{
     ws.on('error',()=>ws.terminate())

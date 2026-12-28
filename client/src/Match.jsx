@@ -1,5 +1,5 @@
 import React,{useEffect,useRef,useState} from 'react'
-import {AudioLines, ChevronDown, ChevronUp, Eye, MapPin, Radio, Sparkles, Trophy, Info, ArrowUp, Signal, ShieldCheck} from 'lucide-react'
+import {AudioLines, ChevronUp, Eye, MapPin, Radio, Sparkles, ArrowUp} from 'lucide-react'
 import india from 'flag-icons/flags/4x3/in.svg'
 import australia from 'flag-icons/flags/4x3/au.svg'
 
@@ -73,9 +73,9 @@ export function Scoreboard({match,status}){
       <div className="players">
         {[s.striker,s.nonStriker].filter(Boolean).map((p,i)=>{
           const {runs,count}=figures(all,p)
-          return <div key={p} className="player"><span className="eyebrow">{i===0?'On strike':'Non-striker'}</span><div>{p} <b>{runs}{i===0&&!s.finished?'*':''}</b> <small>({count})</small></div></div>
+          return <div key={p} className="player"><span className="eyebrow">{i===0?'On strike':'Non-striker'}</span><div><span>{p}</span> <span className="figures"><b>{runs}{i===0&&!s.finished?'*':''}</b> <small>({count})</small></span></div></div>
         })}
-        <div className="player bowler"><span className="eyebrow">Bowler</span><div>{bowler} <b>{spell.wickets}–{spell.runs}</b> <small>({spell.overs})</small></div></div>
+        <div className="player bowler"><span className="eyebrow">Bowler</span><div><span>{bowler}</span> <span className="figures"><b>{spell.wickets}–{spell.runs}</b> <small>({spell.overs})</small></span></div></div>
       </div>
       <div className="overRow">
         <span className="eyebrow">This over</span>
@@ -151,13 +151,14 @@ export function Scorecard({match}){
   const [chosen,setChosen]=useState(null)
   const inn=chosen&&chosen<=score.innings?chosen:score.innings
   const balls=recentBalls.filter(b=>b.innings===inn)
-  const stats=balls.at(-1)?.score||score
+  const stats=inn===score.innings?score:balls.at(-1).score
   const names=teams[inn-1].players.filter((p,i)=>i<2||balls.some(b=>b.batter===p)||p===stats.striker||p===stats.nonStriker)
   const bowlers=[...new Set(balls.map(b=>b.bowler))]
   return <section className="panel detail">
     <div className="panelHead"><h2>Scorecard</h2><div className="filter">
       {teams.map((team,i)=><button key={team.name} disabled={score.innings<i+1} aria-pressed={inn===i+1} onClick={()=>setChosen(i+1)}>{team.code}</button>)}
     </div></div>
+    <div className="inningsLabel"><img src={flags[inn-1]} alt=""/><strong>{teams[inn-1].name}</strong> · {inn===1?'1st':'2nd'} innings <b>{stats.runs}/{stats.wickets} ({stats.overs} ov)</b></div>
     <table><thead><tr><th>Batting</th><th>R</th><th>B</th><th>4s</th><th>6s</th><th>SR</th></tr></thead>
       <tbody>{names.map(name=>{
         const f=figures(balls,name)

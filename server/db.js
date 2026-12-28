@@ -27,9 +27,14 @@ export async function database(url=process.env.DATABASE_URL, dir='data/local-pg'
     const {PGlite}=await import('@electric-sql/pglite')
     db=new PGlite(dir)
   }
-  await db.exec(await readFile(new URL('./schema.sql',import.meta.url),'utf8'))
-  await db.query("INSERT INTO matches VALUES ('demo',$1,0) ON CONFLICT DO NOTHING",[JSON.stringify(initial())])
-  return db
+  try {
+    await db.exec(await readFile(new URL('./schema.sql',import.meta.url),'utf8'))
+    await db.query("INSERT INTO matches VALUES ('demo',$1,0) ON CONFLICT DO NOTHING",[JSON.stringify(initial())])
+    return db
+  } catch (err) {
+    await db.close().catch(()=>{})
+    throw err
+  }
 }
 export async function stateOf(db,locked=false) {
   const {rows}=await db.query("SELECT * FROM matches WHERE id='demo'"+(locked?' FOR UPDATE':''))
@@ -59,3 +64,18 @@ export async function history(db,since,through,cycle=null) {
   return rows.map(decode)
 }
 export const problem = (status,message)=>Object.assign(new Error(message),{status})
+
+
+export function canUseTemporaryStorage(env=process.env,now=Date.now()) {
+  return Boolean(env.RENDER && env.DATABASE_URL && now>=Date.parse(env.DEMO_FALLBACK_AFTER))
+}
+
+export async function openStorage(primary=database, env=process.env, path) {
+  try { return await primary() }
+  catch(error) {
+    if(!canUseTemporaryStorage(env))throw error
+    console.warn('Managed demo storage unavailable after expiry. Starting a separate practice session.')
+    const {temporaryStore}=await import('./temporary.js')
+    return temporaryStore(path)
+  }
+}

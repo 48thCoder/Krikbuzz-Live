@@ -2,7 +2,9 @@
 
 **Krikbuzz Live** is a mobile-first cricket match centre for a continuously simulated five-over match between India and Australia. It combines live delivery updates, scorecards, over predictions, fan chat, match Q&A, and a persistent leaderboard in one full-stack application.
 
-**Live demo:** https://krikbuzz-live-st6k.onrender.com/
+[Open the live match](https://krikbuzz-live-st6k.onrender.com/) · [Architecture and recovery](./ARCHITECTURE.md) · [Test results](#verification-log) · [AI usage](#ai-usage-log)
+
+Select **Sign in** and **Try the shared demo account**. For independent predictions, create a new fan account. The shared account accepts one prediction per over across all visitors. The free service may need about a minute to wake after inactivity.
 
 ## Features
 
@@ -18,7 +20,7 @@
 - **Installable PWA** - standalone display, theme metadata, icon, and a production service worker.
 - **Admin delivery control** - an admin account can manually record one delivery while the live match is running.
 
-The teams, players, stadium, and match simulation are fictional/demo data.
+India and Australia are the team labels. Players, match events and the stadium image are simulated. This is a cricket simulator, with no external real-world score feed.
 
 ## Tech stack
 
@@ -37,18 +39,7 @@ The teams, players, stadium, and match simulation are fictional/demo data.
 
 ## How it works
 
-```text
-React/Vite client
-       |
-       | HTTP / WebSocket
-       v
-Express server + match hub
-       |
-       +--> Match simulator / scoring engine
-       +--> Auth and rate limiting
-       +--> Commentary and chat moderation
-       +--> PGlite or PostgreSQL
-```
+The [system diagram](./ARCHITECTURE.md#event-flow) traces a delivery from the simulator to connected fans.
 
 The server persists match state and every delivery. WebSocket clients reconnect with their last known sequence number, replay missed deliveries from the database, and then receive live updates directly.
 
@@ -84,7 +75,6 @@ The repository pins the Node.js version to 24 in `render.yaml`; local developmen
 
    ```bash
    npm ci
-   npm --prefix client ci
    ```
 
 3. Build the frontend:
@@ -106,6 +96,7 @@ Without `DATABASE_URL`, the server uses PGlite and stores local data in `data/lo
 For a development server that restarts when server files change:
 
 ```bash
+npm run model
 npm run dev
 ```
 
@@ -123,6 +114,7 @@ GROQ_API_KEY=
 GROQ_MODEL=openai/gpt-oss-20b
 ADMIN_EMAIL=
 ADMIN_PASSWORD=
+DEMO_FALLBACK_AFTER=
 ```
 
 | Variable | Required | Purpose |
@@ -132,6 +124,7 @@ ADMIN_PASSWORD=
 | `JWT_SECRET` | Production only | HS256 signing secret with at least 32 characters. In local mode, a random secret is generated at startup. |
 | `GROQ_API_KEY` | No | Enables Groq for commentary, moderation, and match-stat intent resolution. |
 | `GROQ_MODEL` | No | Groq chat model; defaults to `openai/gpt-oss-20b`. |
+| `DEMO_FALLBACK_AFTER` | No | Render-only UTC expiry timestamp that permits temporary practice storage if the managed database is unavailable. Omit for permanent deployments. |
 | `ADMIN_EMAIL` | For admin setup | Email used by `npm run admin`. |
 | `ADMIN_PASSWORD` | For admin setup | Password used by `npm run admin`; must be at least 16 characters. |
 
@@ -150,10 +143,10 @@ Password: TryMatch24!
 
 This account can make predictions and use fan chat. It is intended for demonstrations, not production use.
 
-To create an administrator:
+For a local administrator, stop the local server first if using PGlite. Put a fresh email and a private password of at least 16 characters in the two admin settings in your ignored .env file. Run the seed command once. It refuses to promote an existing account.
 
 ```bash
-ADMIN_EMAIL=admin@example.com ADMIN_PASSWORD='a-long-secure-password' npm run admin
+npm run admin
 ```
 
 Remove `ADMIN_EMAIL` and `ADMIN_PASSWORD` from the deployed environment after the account is created. Administrators are authorized to call the manual simulation endpoint.
@@ -242,10 +235,12 @@ The repository includes `render.yaml` for:
 - the `/api/health` health check
 - automatic deploys from `main`
 
-Deploy by creating a Render Blueprint from this repository or by using your normal Render project configuration. Ensure the build command runs both the model download and client build:
+The Render build installs only the Linux x64 CPU binding to avoid bundling GPU binaries. Keep the binding version aligned with node-llama-cpp. Use the ordinary local setup on Windows and macOS.
 
 ```text
-npm ci --ignore-scripts && npm run model && npm run build
+npm ci --ignore-scripts --omit=optional
+npm install --no-save --ignore-scripts --omit=optional @node-llama-cpp/linux-x64@3.22.5
+npm run model && npm run build
 ```
 
 Start the service with:
@@ -276,6 +271,7 @@ server/
   simulator.js        Match clock and prediction settlement
   model.js            Groq/local model abstraction
   schema.sql          Database schema
+  temporary.js        Isolated practice storage if the hosted demo database expires
 scripts/
   admin.js            Create an administrator
   model.js            Verify/download the local model
@@ -294,6 +290,49 @@ render.yaml           Render deployment configuration
 - The server sets CSP, `nosniff`, referrer, cache, and frame-ancestor headers.
 - Use a strong, unique `JWT_SECRET` and a real PostgreSQL database for shared deployments.
 
+## Hosting limits
+
+The [free Render service](https://render.com/docs/free) can sleep after 15 idle minutes. Deliveries run every 2.5 seconds while the process is awake. Waking a sleeping service resumes the last sequence. The simulator does not invent missed deliveries for the sleep interval.
+
+Render lists **25 January 2027, 11:16 PM IST** as the expiry of this instance of managed PostgreSQL. To retain accounts, scores, chat and ranks beyond expiry, migrate the database before that time and update the connection in Render. The deployment always tries PostgreSQL first. If it is unavailable after the configured date, the site can run a separate, visibly labelled practice session on ephemeral SQLite. That session starts with a new demo account. Its data can disappear on sleep, restart or redeployment and is never merged into the main database.
+
+For another deployment, remove the `DEMO_FALLBACK_AFTER` entry in the Blueprint or set it to the verified expiry of that deployment. No outside service is contacted by the simulator to prevent sleep.
+
 ## Data and privacy
 
 PGlite is suitable for local development and single-instance demo use. PostgreSQL is required for a durable shared deployment. User accounts, predictions, chat, match state, and delivery history are stored in the configured database.
+
+## Feature status
+
+| Area | Implementation |
+| --- | --- |
+| M1 and M2 | Server-verified roles, append-only delivery history and legal-ball scoring |
+| M3 | Native WebSockets with ordered HTTP and socket reconnection |
+| M4 | Atomic single picks, settlement and live cumulative ranks |
+| M5 | Match chat with a sliding rate limit and model-assisted filtering |
+| M6 | Constrained commentary and question routing with deterministic calculations |
+| M7 | Phone layout, keyboard controls, focus indicators, readable errors and live score announcements |
+| Optional | Offline public scorecard via IndexedDB and a service worker. Voice dictation appears in compatible browsers. |
+| Outside this build | Multiple Redis-backed hubs, wicket push notifications and generated innings highlights |
+
+## Verification log
+
+| Date | Revision and environment | Result |
+| --- | --- | --- |
+| 26 Dec 2026 | Local backend, real SmolLM2 | 500/500 messages, 12 ms slowest observed, 2,517 ms maximum creation gap. Replay passed. |
+| 26 Dec 2026 | [3c7ef2b](https://github.com/48thCoder/Krikbuzz-Live/commit/3c7ef2b2e32177362837f80df69640dbb1a6479b), public Render service | 500/500 in order, 139 ms slowest, 2,503 ms maximum gap. Reconnected at 21 and verified through 29. |
+| 26 Dec 2026 | Public app at 360 px | Demo login, prediction, 3-point settlement, ranking, top scorer answer and scorecard observed. |
+| 28 Dec 2026 | [f552c0e](https://github.com/48thCoder/Krikbuzz-Live/commit/f552c0e8f6cdc07ae5c3a1241a949adebe89e9a2), public Render service | 500/500 in order, 180 ms slowest, 2,503 ms maximum gap. Replayed from 2,419 through 2,425. Independently tallied the first 2,413 stored deliveries across 79 innings. Each score matched the totals. |
+| 28 Dec 2026 | Maintenance checks on an isolated test database | 8 automated tests passed. Forced post-expiry practice mode delivered 500/500 in order, 41 ms slowest, 2,508 ms maximum gap. |
+
+The public tests used [this deployment](https://krikbuzz-live-st6k.onrender.com/). The checker runs 50 clients on a single host and measures the difference between server and client clocks. Latencies depend on clock alignment. These are samples, not a guarantee of availability.
+
+## AI usage log
+
+| Tool | Contribution | Checks and limits |
+| --- | --- | --- |
+| ChatGPT and Codex | Assisted with planning, the practice checker, source code, tests, documentation, debugging and deployment. | Ran the eight-event scoring example, concurrent writes, restart, network replay and live browser checks. The hosted database and compute have free-tier limits. |
+| GitHub Copilot | Expanded the repository README in commit f552c0e. | Setup, routes, hosting limits and demo account were checked against the source. |
+| Image generation | Created the decorative stadium backdrop. | Score, flags and player data are rendered separately by the UI. |
+| [SmolLM2 135M Instruct](https://huggingface.co/bartowski/SmolLM2-135M-Instruct-GGUF) | Local CPU inference for constrained delivery phrasing, question intent and chat sentiment. | The server restricts output, checks player and innings context and computes numbers. Moderation can misread slang and sarcasm. No model was trained for this project. |
+| Optional Groq adapter | Structured alternative to local inference when configured by the operator. | The public deployment uses SmolLM2. Groq was not exercised with a live key. |
